@@ -6,6 +6,15 @@
 # Does not rely on branch protection: this job waits for the other checks
 # itself. If the PR has no other checks at all, it refuses to merge — an
 # update nothing has verified should wait for a human.
+#
+# Optional Dependabot secret DEPENDABOT_MERGE_TOKEN (a fine-grained PAT limited
+# to this repo: Contents, Pull requests and Workflows read/write). With it:
+#   - PRs that edit .github/workflows/ (GitHub Actions updates) can merge;
+#     GITHUB_TOKEN can never hold the workflows permission.
+#   - the merge triggers push workflows such as deploys, which a merge made
+#     with GITHUB_TOKEN does not.
+# Without it, other updates still merge with GITHUB_TOKEN. The token reaches
+# only the final `gh pr merge`, never a third-party action.
 name: Dependabot auto-merge
 
 on: pull_request
@@ -13,9 +22,11 @@ on: pull_request
 permissions:
   contents: write
   pull-requests: write
-  # Reading the PR's check runs and commit statuses. An explicit permissions
-  # block grants nothing it doesn't list, and without these the checks come
-  # back empty and nothing ever merges.
+  # Reading the PR's check runs, commit statuses, and the workflow each check
+  # belongs to (how this job recognizes and skips itself). An explicit
+  # permissions block grants nothing it doesn't list; without these, gh fails
+  # with "Resource not accessible by integration" and nothing ever merges.
+  actions: read
   checks: read
   statuses: read
 
@@ -30,7 +41,7 @@ jobs:
     timeout-minutes: 45
     steps:
       - id: meta
-        uses: dependabot/fetch-metadata@v2
+        uses: dependabot/fetch-metadata@21025c705c08248db411dc16f3619e6b5f9ea21a # v2.5.0
         with:
           github-token: ${{ secrets.GITHUB_TOKEN }}
 
@@ -40,6 +51,7 @@ jobs:
           PR_URL: ${{ github.event.pull_request.html_url }}
           UPDATE_TYPE: ${{ steps.meta.outputs.update-type }}
           SELF: ${{ github.workflow }}
+          MERGE_TOKEN: ${{ secrets.DEPENDABOT_MERGE_TOKEN }}
         run: |
           case "$UPDATE_TYPE" in
             version-update:semver-patch|version-update:semver-minor) ;;
@@ -48,6 +60,19 @@ jobs:
               exit 0
               ;;
           esac
+
+          # Fail fast, rather than after waiting for checks, when the merge
+          # could not succeed anyway.
+          if [ -z "$MERGE_TOKEN" ]; then
+            if ! files=$(gh pr view "$PR_URL" --json files --jq '.files[].path'); then
+              echo "::error::Could not list this PR's files — not merging."
+              exit 1
+            fi
+            if grep -q '^\.github/workflows/' <<<"$files"; then
+              echo "::error::This PR edits .github/workflows/, which GITHUB_TOKEN cannot merge. Add a Dependabot secret DEPENDABOT_MERGE_TOKEN (see docs/SETUP.md in HarnessEngineering), or review and merge manually."
+              exit 1
+            fi
+          fi
 
           grace=$((SECONDS + 5 * 60))
           deadline=$((SECONDS + 40 * 60))
@@ -88,5 +113,5 @@ jobs:
             sleep 30
           done
 
-          echo "All $total other checks passed — merging $UPDATE_TYPE."
-          gh pr merge "$PR_URL" --squash
+          echo "All $total other checks passed — merging $UPDATE_TYPE${MERGE_TOKEN:+ with DEPENDABOT_MERGE_TOKEN}."
+          GH_TOKEN="${MERGE_TOKEN:-$GH_TOKEN}" gh pr merge "$PR_URL" --squash
