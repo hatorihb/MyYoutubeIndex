@@ -16,7 +16,7 @@ jobs:
   ping:
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
       # URLと公開キーはフロントエンドと同じ値を使う。src/lib/supabase.js を
       # 唯一の情報源にして、ここに複製しない。
