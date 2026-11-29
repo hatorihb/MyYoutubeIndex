@@ -3,7 +3,9 @@
 # Every pull request and push to main gets:
 #   - node / python: each project found in the repo (monorepo subdirectories
 #     included) installs from its lockfile and runs the same gate as Claude's
-#     Stop hook — typecheck / lint / test where the project defines them.
+#     Stop hook — typecheck / lint / test where the project defines them —
+#     and, for Node, its build script (placeholder env vars for the build:
+#     .github/harness-ci-build.env).
 #   - harness-hooks: secret-scan / content-check over the files a PR changes.
 #   - actionlint: the repo's workflow definitions.
 # Dependabot auto-merge waits for these checks; they are what makes an
