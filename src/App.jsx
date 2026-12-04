@@ -33,19 +33,25 @@ export default function App() {
   const [searchQuery, setSearchQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [isSearchMode, setIsSearchMode] = useState(false)
-  const [selectedCategories, setSelectedCategories] = useState(() => new Set(loadPref('pref_categories', [])))
+  const [selectedCategory, setSelectedCategory] = useState(() => {
+    const saved = loadPref('pref_category', null)
+    if (typeof saved === 'string') return saved
+    // 複数選択だった頃の設定が残っていれば先頭を引き継ぐ
+    const legacy = loadPref('pref_categories', [])
+    return Array.isArray(legacy) && typeof legacy[0] === 'string' ? legacy[0] : ''
+  })
   const [dateSort, setDateSort] = useState(() => loadPref('pref_dateSort', 'desc'))
   const [ratingSort, setRatingSort] = useState(() => loadPref('pref_ratingSort', 'desc'))
   const [selectedRatings, setSelectedRatings] = useState(() => new Set(loadPref('pref_ratings', [8, 9, 10])))
 
   useEffect(() => {
     try {
-      localStorage.setItem('pref_categories', JSON.stringify([...selectedCategories]))
+      localStorage.setItem('pref_category', JSON.stringify(selectedCategory))
       localStorage.setItem('pref_dateSort', JSON.stringify(dateSort))
       localStorage.setItem('pref_ratingSort', JSON.stringify(ratingSort))
       localStorage.setItem('pref_ratings', JSON.stringify([...selectedRatings]))
     } catch { /* storage unavailable */ }
-  }, [selectedCategories, dateSort, ratingSort, selectedRatings])
+  }, [selectedCategory, dateSort, ratingSort, selectedRatings])
 
   useEffect(() => {
     supabase.auth.getSession().then(({ data: { session } }) => {
@@ -112,9 +118,23 @@ export default function App() {
     return [...known, ...unknown]
   }, [videos, categoryNames, colorKeys])
 
+  const categoryCounts = useMemo(() => {
+    const counts = {}
+    for (const v of videos) if (v.category) counts[v.category] = (counts[v.category] ?? 0) + 1
+    return counts
+  }, [videos])
+
+  // 保存していたカテゴリが削除・改名されていたら「すべて」に戻す
+  // （読み込み前の空の状態では判定しない）
+  useEffect(() => {
+    if (selectedCategory && categories.length > 0 && !categories.includes(selectedCategory)) {
+      setSelectedCategory('')
+    }
+  }, [categories, selectedCategory])
+
   const { displayedVideos, hiddenByRating } = useMemo(() => {
     let base = isSearchMode ? searchResults : videos
-    if (selectedCategories.size > 0) base = base.filter(v => selectedCategories.has(v.category))
+    if (selectedCategory) base = base.filter(v => v.category === selectedCategory)
     const filtered = base.filter(v => selectedRatings.has(v.rating ?? 0))
     const sorted = [...filtered].sort((a, b) => {
       const dA = new Date(a.created_at), dB = new Date(b.created_at)
@@ -123,7 +143,7 @@ export default function App() {
       return rDiff !== 0 ? rDiff : dateDiff
     })
     return { displayedVideos: sorted, hiddenByRating: base.length - filtered.length }
-  }, [isSearchMode, searchResults, selectedCategories, videos, dateSort, ratingSort, selectedRatings])
+  }, [isSearchMode, searchResults, selectedCategory, videos, dateSort, ratingSort, selectedRatings])
 
   const handleSearch = async (e) => {
     e.preventDefault()
@@ -291,31 +311,20 @@ export default function App() {
           </div>
 
           {categories.length > 0 && (
-            <ScrollRow>
-              <button
-                onClick={() => setSelectedCategories(new Set())}
-                className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                  selectedCategories.size === 0 ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                }`}
-              >
-                すべて
-              </button>
+            <select
+              value={selectedCategory}
+              onChange={e => setSelectedCategory(e.target.value)}
+              aria-label="カテゴリで絞り込む"
+              className={`w-full px-3 py-2 rounded-full border text-gray-700 focus:outline-none focus:ring-2 focus:ring-red-400 ${
+                selectedCategory ? 'border-red-400 bg-red-50' : 'border-gray-200 bg-gray-100'
+              }`}
+              style={{ fontSize: '16px' }}
+            >
+              <option value="">すべてのカテゴリ（{videos.length}）</option>
               {categories.map(cat => (
-                <button
-                  key={cat}
-                  onClick={() => setSelectedCategories(prev => {
-                    const next = new Set(prev)
-                    next.has(cat) ? next.delete(cat) : next.add(cat)
-                    return next
-                  })}
-                  className={`px-3 py-1 rounded-full text-xs font-medium transition-colors ${
-                    selectedCategories.has(cat) ? 'bg-red-500 text-white' : 'bg-gray-100 text-gray-600 hover:bg-gray-200'
-                  }`}
-                >
-                  {cat}
-                </button>
+                <option key={cat} value={cat}>{cat}（{categoryCounts[cat] ?? 0}）</option>
               ))}
-            </ScrollRow>
+            </select>
           )}
         </div>
       </header>
@@ -324,8 +333,8 @@ export default function App() {
         {isSearchMode && !searching && (
           <p className="text-sm text-gray-500 mb-3">「{searchQuery}」— {displayedVideos.length}件</p>
         )}
-        {!isSearchMode && selectedCategories.size > 0 && (
-          <p className="text-sm text-gray-500 mb-3">{[...selectedCategories].join('・')} — {displayedVideos.length}件</p>
+        {!isSearchMode && selectedCategory && (
+          <p className="text-sm text-gray-500 mb-3">{selectedCategory} — {displayedVideos.length}件</p>
         )}
         {!searching && hiddenByRating > 0 && (
           <p className="text-xs text-gray-400 mb-3">★フィルターで{hiddenByRating}本が非表示になっています</p>
@@ -346,9 +355,9 @@ export default function App() {
               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M15 10l4.553-2.069A1 1 0 0121 8.82v6.36a1 1 0 01-1.447.894L15 14M3 8a2 2 0 012-2h8a2 2 0 012 2v8a2 2 0 01-2 2H5a2 2 0 01-2-2V8z" />
             </svg>
             <p className="font-medium">
-              {hiddenByRating > 0 ? '★フィルターで全て非表示になっています' : isSearchMode || selectedCategories.size > 0 ? '該当する動画がありません' : '動画がありません'}
+              {hiddenByRating > 0 ? '★フィルターで全て非表示になっています' : isSearchMode || selectedCategory ? '該当する動画がありません' : '動画がありません'}
             </p>
-            {!isSearchMode && selectedCategories.size === 0 && hiddenByRating === 0 && <p className="text-sm mt-1">下の＋ボタンから追加しましょう</p>}
+            {!isSearchMode && !selectedCategory && hiddenByRating === 0 && <p className="text-sm mt-1">下の＋ボタンから追加しましょう</p>}
           </div>
         ) : (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-3">
