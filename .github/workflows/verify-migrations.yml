@@ -80,3 +80,7 @@ jobs:
       # とは別に権限が要るので、こちらも実際のクエリで確かめる。
       - name: Verify access as the service_role (Edge Functions)
         run: psql -v ON_ERROR_STOP=1 -f supabase/tests/service_role_access.sql
+
+      # ファイル登録とアップロードがログイン済みユーザーに限られていることを確かめる。
+      - name: Verify uploads are limited to signed-in users
+        run: psql -v ON_ERROR_STOP=1 -f supabase/tests/upload_access.sql
