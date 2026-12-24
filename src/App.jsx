@@ -30,6 +30,7 @@ export default function App() {
   const [ruleRows, setRuleRows] = useState([])
   const [categoryError, setCategoryError] = useState('')
   const [loading, setLoading] = useState(true)
+  const [videoError, setVideoError] = useState('')
   const [searchQuery, setSearchQuery] = useState('')
   const [searching, setSearching] = useState(false)
   const [isSearchMode, setIsSearchMode] = useState(false)
@@ -73,11 +74,13 @@ export default function App() {
 
   const loadVideos = useCallback(async () => {
     setLoading(true)
-    const { data } = await supabase
+    // 失敗を「動画がありません」と区別できるよう、理由を保持して画面に出す
+    const { data, error } = await supabase
       .from('videos')
       .select('*')
       .order('created_at', { ascending: false })
     setVideos(data || [])
+    setVideoError(error ? `${error.message}${error.code ? ` (${error.code})` : ''}` : '')
     setLoading(false)
   }, [])
 
@@ -348,6 +351,14 @@ export default function App() {
         ) : loading ? (
           <div className="flex justify-center py-16">
             <div className="w-8 h-8 border-4 border-red-500 border-t-transparent rounded-full animate-spin" />
+          </div>
+        ) : videoError ? (
+          <div className="bg-red-50 border border-red-200 rounded-xl p-4 my-8">
+            <p className="text-sm font-medium text-red-700 mb-1">動画を読み込めませんでした</p>
+            <p className="text-xs text-red-600 break-all mb-3">{videoError}</p>
+            <button onClick={loadVideos} className="text-xs px-3 py-1.5 rounded-full bg-red-500 text-white">
+              再読み込み
+            </button>
           </div>
         ) : displayedVideos.length === 0 ? (
           <div className="text-center py-16 text-gray-400">
