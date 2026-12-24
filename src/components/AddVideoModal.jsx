@@ -1,6 +1,22 @@
 import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
+// Edge Function が 2xx 以外を返すと、supabase-js は本文を error.context（Response）に入れ、
+// message は汎用の "Edge Function returned a non-2xx status code" になる。
+// 関数が返した理由を取り出して表示する。
+async function invokeErrorMessage(err, data, fallback) {
+  if (data?.error) return data.error
+  if (!err) return fallback
+  try {
+    const body = await err.context?.json()
+    if (body?.error) return body.error
+    if (body?.message) return body.message
+  } catch {
+    // 本文が JSON でなければ汎用メッセージを使う
+  }
+  return err.message || fallback
+}
+
 export default function AddVideoModal({ onClose, onAdded, categories = [] }) {
   const [url, setUrl] = useState('')
   const [pendingFiles, setPendingFiles] = useState([])
@@ -21,7 +37,7 @@ export default function AddVideoModal({ onClose, onAdded, categories = [] }) {
     })
 
     if (err || data?.error) {
-      setError(err?.message || data?.error || '分析に失敗しました')
+      setError(await invokeErrorMessage(err, data, '分析に失敗しました'))
       setLoading(false)
       return
     }
@@ -41,7 +57,7 @@ export default function AddVideoModal({ onClose, onAdded, categories = [] }) {
     })
 
     if (err || data?.error) {
-      setError(err?.message || data?.error || '追加に失敗しました')
+      setError(await invokeErrorMessage(err, data, '追加に失敗しました'))
       setLoading(false)
       return
     }

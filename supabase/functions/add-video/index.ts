@@ -174,6 +174,16 @@ Deno.serve(async (req) => {
     )
     const ytData = await ytRes.json()
 
+    // キーの失効や利用上限も items が空で返るため、「動画が見つからない」と区別する
+    if (!ytRes.ok || ytData.error) {
+      const reason = ytData.error?.message ?? `HTTP ${ytRes.status}`
+      console.error('YouTube API エラー', ytRes.status, JSON.stringify(ytData.error ?? ytData))
+      return new Response(JSON.stringify({ error: `YouTube API エラー: ${reason}` }), {
+        status: 502,
+        headers: { ...corsHeaders, 'Content-Type': 'application/json' },
+      })
+    }
+
     if (!ytData.items?.length) {
       return new Response(JSON.stringify({ error: '動画が見つかりませんでした' }), {
         status: 404,
@@ -291,6 +301,10 @@ ${categoryDefinitions}${rulesBlock}
       }),
     })
     const groqData = await groqRes.json()
+    // 分析は止めず「その他」・要約なしで続行するが、モデル廃止やキー失効に気づけるよう記録する
+    if (!groqRes.ok || groqData.error) {
+      console.error('Groq API エラー', groqRes.status, JSON.stringify(groqData.error ?? groqData))
+    }
     const rawText: string = groqData.choices?.[0]?.message?.content?.trim() ?? ''
     const jsonMatch = rawText.match(/\{[\s\S]*\}/)
     let parsed: { category?: unknown; summary?: unknown } = {}
