@@ -104,7 +104,20 @@ export default function App() {
     setCategoryError(err ? `${err.message}${err.code ? ` (${err.code})` : ''}` : '')
   }, [])
 
-  useEffect(() => { loadVideos(); loadCategories() }, [loadVideos, loadCategories])
+  // ログイン状態に合わせて読み込む。未ログインの問い合わせは RLS により空で返るため、
+  // ページを開いた時点で1回だけ読むと、その後ログインしても0本のままになっていた。
+  // セッション全体ではなくユーザーIDに依存させ、トークン更新のたびに読み直さないようにする。
+  const userId = session?.user?.id
+  useEffect(() => {
+    if (!userId) {
+      setVideos([])
+      setCategoryRows([])
+      setRuleRows([])
+      return
+    }
+    loadVideos()
+    loadCategories()
+  }, [userId, loadVideos, loadCategories])
 
   // 並び順はDBの sort_order に従う
   const categoryNames = useMemo(() => categoryRows.map(c => c.name), [categoryRows])
