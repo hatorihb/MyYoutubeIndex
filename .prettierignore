@@ -1,0 +1,6 @@
+# 既存のコードは Prettier で整形されていない。編集のたびにファイル全体が
+# 書き換わって差分が読めなくなるため、全体の整形は別の変更で行う。
+src/
+supabase/
+dist/
+package-lock.json

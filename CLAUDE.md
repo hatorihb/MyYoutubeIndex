@@ -3,8 +3,10 @@
 Vite + React single-page app in **JavaScript** (`.jsx`, no TypeScript), backed by Supabase, deployed to GitHub Pages by `.github/workflows/deploy.yml` on push to `main`.
 
 ## Quality bar (enforced by hooks and Harness CI)
-- The harness Stop hook and Harness CI run the `typecheck` / `lint` / `test` scripts in `package.json` when they exist. None exist yet, so today CI verifies that dependencies install; `build-check.yml` verifies `npm run build` on every PR. Adding a `lint` or `test` script makes both gates meaningful.
-- Run `npm run build` before declaring a change done.
+- The harness Stop hook and Harness CI run the `typecheck` / `lint` / `test` scripts in `package.json` when they exist. `test` (`vitest run`) exists; there is no `lint` or `typecheck` yet. `build-check.yml` verifies `npm run build` on every PR.
+- Tests live in `tests/`. Screen tests (`// @vitest-environment jsdom`) mock `src/lib/supabase.js` with `tests/fakeSupabase.js`, which returns empty results to logged-out queries the way production RLS does. Edge Function tests import `supabase/functions/*/index.ts` with a stubbed `Deno` and `fetch`.
+- A bug fix comes with a test that fails without the fix. Check it by running the test against the old code before you push.
+- Run `npm test` and `npm run build` before declaring a change done.
 
 ## Supabase
 - `src/lib/supabase.js` holds the project URL and **publishable** key. Those are client-safe by design: what protects the data is the row level security policies in `supabase/migrations/`. Every new table needs RLS enabled and explicit policies.
