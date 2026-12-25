@@ -366,16 +366,33 @@ ${categoryDefinitions}${rulesBlock}
   }
 })
 
+const YOUTUBE_HOST = /(^|\.)(youtube\.com|youtube-nocookie\.com)$/
+const VIDEO_ID = /^[a-zA-Z0-9_-]{11}$/
+
+// 正規表現で URL 全体から ID を拾う方式では、ライブ配信の共有 URL
+// （youtube.com/live/ID）に対応できず、逆に YouTube 以外のサイトでも
+// ?v= があれば通ってしまっていた。ドメインとパスを見て判定する。
 function extractYoutubeId(url: string): string {
-  const patterns = [
-    /[?&]v=([a-zA-Z0-9_-]{11})/,
-    /youtu\.be\/([a-zA-Z0-9_-]{11})/,
-    /embed\/([a-zA-Z0-9_-]{11})/,
-    /shorts\/([a-zA-Z0-9_-]{11})/,
-  ]
-  for (const pattern of patterns) {
-    const match = url.match(pattern)
-    if (match) return match[1]
+  const raw = url.trim()
+  let parsed: URL
+  try {
+    parsed = new URL(/^https?:\/\//i.test(raw) ? raw : `https://${raw}`)
+  } catch {
+    throw new Error('YouTubeのURLが正しくありません')
   }
+  const host = parsed.hostname.toLowerCase()
+
+  let id: string | null = null
+  if (host === 'youtu.be' || host === 'www.youtu.be') {
+    id = parsed.pathname.split('/')[1] ?? null
+  } else if (YOUTUBE_HOST.test(host)) {
+    id = parsed.searchParams.get('v')
+    if (!id) {
+      const m = parsed.pathname.match(/^\/(shorts|live|embed|v|e)\/([^/]+)/)
+      if (m) id = m[2]
+    }
+  }
+
+  if (id && VIDEO_ID.test(id)) return id
   throw new Error('YouTubeのURLが正しくありません')
 }
