@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 import { extractUrl } from '../lib/sharedUrl'
+import { closeTab } from '../lib/closeTab'
 
 // Edge Function が 2xx 以外を返すと、supabase-js は本文を error.context（Response）に入れ、
 // message は汎用の "Edge Function returned a non-2xx status code" になる。
@@ -80,14 +81,8 @@ export default function AddVideoModal({
     analyze(found)
   }
 
-  // ブラウザは、ほかのページに移動していない開いたばかりのタブだけ、ページから閉じることを
-  // 許す。ショートカットから開いたタブは該当するが、許されなかった場合は何も起きないので、
-  // 少し待ってもページが残っていれば案内を出す。
   const handleCloseTab = () => {
-    window.close()
-    setTimeout(() => {
-      setError('このタブは閉じられませんでした。ブラウザのタブ一覧から閉じてください')
-    }, 500)
+    closeTab(() => setError('このタブは閉じられませんでした。ブラウザのタブ一覧から閉じてください'))
   }
 
   // ショートカットから URL を受け取って開いたときは、ボタンを押さずに分析まで進める。

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent, within } from '@testing-library/react'
+import { render, screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { createFakeSupabase, video, category } from './fakeSupabase.js'
 
 const holder = vi.hoisted(() => ({ client: null }))
@@ -196,5 +196,70 @@ describe('ふだんの「＋」ボタンから開く', () => {
     fireEvent.click(screen.getByRole('button', { name: '動画を追加' }))
     expect(await screen.findByRole('button', { name: 'AI分析する' })).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'タブを閉じる' })).toBeNull()
+  })
+})
+
+describe('ウィジェットから登録したら、タブを自動で閉じる', () => {
+  const shared = 'https://youtu.be/dQw4w9WgXcQ'
+  const preview = { title: '登録する動画', channel: 'チャンネル', category: 'その他', thumbnail_url: null }
+
+  afterEach(() => {
+    window.history.replaceState(null, '', '/MyYoutubeIndex/')
+    vi.restoreAllMocks()
+  })
+
+  // 1回目（preview）は分析結果、2回目（previewData）は保存した動画を返す
+  const stubAddVideo = () =>
+    holder.client.functions.invoke.mockImplementation(async (_, { body }) =>
+      body.preview ? { data: preview, error: null } : { data: { id: 'new', rating: 7 }, error: null },
+    )
+
+  async function registerFrom(entryHash) {
+    window.history.replaceState(null, '', `/MyYoutubeIndex/${entryHash}`)
+    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
+    stubAddVideo()
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+    render(<App />)
+    if (!entryHash) {
+      await screen.findByText('動画1')
+      fireEvent.click(screen.getByRole('button', { name: '動画を追加' }))
+      fireEvent.change(await screen.findByPlaceholderText('https://www.youtube.com/watch?v=...'), {
+        target: { value: shared },
+      })
+      fireEvent.click(screen.getByRole('button', { name: 'AI分析する' }))
+    }
+    fireEvent.click(await screen.findByRole('button', { name: '追加する' }))
+    await waitFor(() =>
+      expect(holder.client.functions.invoke).toHaveBeenCalledWith(
+        'add-video',
+        expect.objectContaining({
+          body: expect.objectContaining({ previewData: expect.any(Object) }),
+        }),
+      ),
+    )
+    return close
+  }
+
+  it('#add= で開いて登録すると、登録後にタブを閉じる', async () => {
+    const close = await registerFrom(`#add=${shared}`)
+    await waitFor(() => expect(close).toHaveBeenCalledTimes(1))
+  })
+
+  it('閉じられなかったら、登録できたことと閉じ方を案内する', async () => {
+    await registerFrom(`#add=${shared}`)
+    expect(
+      await screen.findByText(
+        '登録しました。このタブは自動で閉じられませんでした。ブラウザのタブ一覧から閉じてください',
+        {},
+        { timeout: 2000 },
+      ),
+    ).toBeTruthy()
+  })
+
+  it('ふだんの「＋」から登録したときは、タブを閉じない', async () => {
+    const close = await registerFrom('')
+    await new Promise((r) => setTimeout(r, 700))
+    expect(close).not.toHaveBeenCalled()
+    expect(screen.queryByText(/このタブは自動で閉じられませんでした/)).toBeNull()
   })
 })
