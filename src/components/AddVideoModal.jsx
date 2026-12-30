@@ -18,7 +18,13 @@ async function invokeErrorMessage(err, data, fallback) {
   return err.message || fallback
 }
 
-export default function AddVideoModal({ onClose, onAdded, categories = [], initialUrl = null }) {
+export default function AddVideoModal({
+  onClose,
+  onAdded,
+  categories = [],
+  initialUrl = null,
+  fromShortcut = false,
+}) {
   const [url, setUrl] = useState(initialUrl ?? '')
   const [pendingFiles, setPendingFiles] = useState([])
   const [loading, setLoading] = useState(false)
@@ -72,6 +78,16 @@ export default function AddVideoModal({ onClose, onAdded, categories = [], initi
     }
     setUrl(found)
     analyze(found)
+  }
+
+  // ブラウザは、ほかのページに移動していない開いたばかりのタブだけ、ページから閉じることを
+  // 許す。ショートカットから開いたタブは該当するが、許されなかった場合は何も起きないので、
+  // 少し待ってもページが残っていれば案内を出す。
+  const handleCloseTab = () => {
+    window.close()
+    setTimeout(() => {
+      setError('このタブは閉じられませんでした。ブラウザのタブ一覧から閉じてください')
+    }, 500)
   }
 
   // ショートカットから URL を受け取って開いたときは、ボタンを押さずに分析まで進める。
@@ -265,6 +281,16 @@ export default function AddVideoModal({ onClose, onAdded, categories = [], initi
               className="w-full py-3 border border-red-300 text-red-600 rounded-xl font-medium hover:bg-red-50 disabled:opacity-50"
             >
               コピーした URL で登録
+            </button>
+          )}
+
+          {fromShortcut && (
+            <button
+              type="button"
+              onClick={handleCloseTab}
+              className="w-full py-3 border border-gray-200 text-gray-600 rounded-xl font-medium hover:bg-gray-50"
+            >
+              タブを閉じる
             </button>
           )}
         </form>

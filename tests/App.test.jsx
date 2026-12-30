@@ -181,4 +181,20 @@ describe('ウィジェットから #paste で開く', () => {
     await login()
     expect(await screen.findByRole('button', { name: 'AI分析する' })).toBeTruthy()
   })
+  it('タブを閉じるボタンが出る', async () => {
+    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
+    render(<App />)
+    expect(await screen.findByRole('button', { name: 'タブを閉じる' })).toBeTruthy()
+  })
+})
+
+describe('ふだんの「＋」ボタンから開く', () => {
+  it('タブを閉じるボタンは出さない', async () => {
+    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
+    render(<App />)
+    await screen.findByText('動画1')
+    fireEvent.click(screen.getByRole('button', { name: '動画を追加' }))
+    expect(await screen.findByRole('button', { name: 'AI分析する' })).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'タブを閉じる' })).toBeNull()
+  })
 })
