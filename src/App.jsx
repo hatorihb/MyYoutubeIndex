@@ -439,6 +439,7 @@ export default function App() {
           onAdded={handleVideoAdded}
           categories={categoryNames}
           initialUrl={sharedUrl}
+          fromShortcut={Boolean(sharedUrl) || pasteRequested}
         />
       )}
       {selectedVideo && (

@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
-import { render, screen, fireEvent } from '@testing-library/react'
+import { render, screen, fireEvent, act } from '@testing-library/react'
 import { createFakeSupabase } from './fakeSupabase.js'
 
 const holder = vi.hoisted(() => ({ client: null }))
@@ -103,5 +103,40 @@ describe('コピーした URL で登録', () => {
   it('クリップボードを読めないブラウザでは、ボタンを出さない', () => {
     open()
     expect(screen.queryByRole('button', { name: 'コピーした URL で登録' })).toBeNull()
+  })
+})
+
+describe('タブを閉じるボタン', () => {
+  beforeEach(() => {
+    holder.client = createFakeSupabase({ loggedIn: true })
+    vi.useFakeTimers()
+  })
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.restoreAllMocks()
+  })
+
+  const open = (props) =>
+    render(<AddVideoModal onClose={() => {}} onAdded={() => {}} categories={['その他']} {...props} />)
+  const closeButton = () => screen.queryByRole('button', { name: 'タブを閉じる' })
+
+  it('ショートカットから開いたときは、押すとタブを閉じる', () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+    open({ fromShortcut: true })
+    fireEvent.click(closeButton())
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('ブラウザが閉じるのを許さなかったら、案内を出す', () => {
+    vi.spyOn(window, 'close').mockImplementation(() => {})
+    open({ fromShortcut: true })
+    fireEvent.click(closeButton())
+    act(() => vi.advanceTimersByTime(600))
+    expect(screen.getByText('このタブは閉じられませんでした。ブラウザのタブ一覧から閉じてください')).toBeTruthy()
+  })
+
+  it('ふだんの「＋」から開いたときは、ボタンを出さない', () => {
+    open()
+    expect(closeButton()).toBeNull()
   })
 })
