@@ -5,6 +5,7 @@ import AddVideoModal from './components/AddVideoModal'
 import VideoDetailModal from './components/VideoDetailModal'
 import ScrollRow from './components/ScrollRow'
 import CategoryManagerModal from './components/CategoryManagerModal'
+import { readSharedUrl } from './lib/sharedUrl'
 
 const loadPref = (key, fallback) => {
   try {
@@ -25,6 +26,7 @@ export default function App() {
   const [searchResults, setSearchResults] = useState([])
   const [selectedVideo, setSelectedVideo] = useState(null)
   const [showAddModal, setShowAddModal] = useState(false)
+  const [sharedUrl, setSharedUrl] = useState(() => readSharedUrl(window.location))
   const [showCategoryManager, setShowCategoryManager] = useState(false)
   const [categoryRows, setCategoryRows] = useState([])
   const [ruleRows, setRuleRows] = useState([])
@@ -182,9 +184,24 @@ export default function App() {
     setSearchResults([])
   }
 
+  // 再読み込みで登録画面が開き直さないよう、受け取った URL をアドレスバーから消す
+  useEffect(() => {
+    if (readSharedUrl(window.location)) window.history.replaceState(null, '', window.location.pathname)
+  }, [])
+
+  // 未ログインで受け取った場合は、ログインしてから登録画面を開く
+  useEffect(() => {
+    if (userId && sharedUrl) setShowAddModal(true)
+  }, [userId, sharedUrl])
+
+  const closeAddModal = () => {
+    setShowAddModal(false)
+    setSharedUrl(null)
+  }
+
   const handleVideoAdded = (video) => {
     loadVideos()
-    setShowAddModal(false)
+    closeAddModal()
     // Make sure the newly added video is not hidden by the rating filter
     const rating = video?.rating ?? 0
     setSelectedRatings(prev => prev.has(rating) ? prev : new Set([...prev, rating]))
@@ -413,7 +430,12 @@ export default function App() {
         />
       )}
       {showAddModal && (
-        <AddVideoModal onClose={() => setShowAddModal(false)} onAdded={handleVideoAdded} categories={categoryNames} />
+        <AddVideoModal
+          onClose={closeAddModal}
+          onAdded={handleVideoAdded}
+          categories={categoryNames}
+          initialUrl={sharedUrl}
+        />
       )}
       {selectedVideo && (
         <VideoDetailModal

@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
 
 // Edge Function が 2xx 以外を返すと、supabase-js は本文を error.context（Response）に入れ、
@@ -17,8 +17,8 @@ async function invokeErrorMessage(err, data, fallback) {
   return err.message || fallback
 }
 
-export default function AddVideoModal({ onClose, onAdded, categories = [] }) {
-  const [url, setUrl] = useState('')
+export default function AddVideoModal({ onClose, onAdded, categories = [], initialUrl = null }) {
+  const [url, setUrl] = useState(initialUrl ?? '')
   const [pendingFiles, setPendingFiles] = useState([])
   const [loading, setLoading] = useState(false)
   const [error, setError] = useState('')
@@ -26,14 +26,13 @@ export default function AddVideoModal({ onClose, onAdded, categories = [] }) {
   const [confirmedCategory, setConfirmedCategory] = useState('')
   const [confirmedRating, setConfirmedRating] = useState(7)
 
-  const handleAnalyze = async (e) => {
-    e.preventDefault()
-    if (!url.trim()) return
+  const analyze = async (target) => {
+    if (!target.trim()) return
     setLoading(true)
     setError('')
 
     const { data, error: err } = await supabase.functions.invoke('add-video', {
-      body: { url: url.trim(), preview: true },
+      body: { url: target.trim(), preview: true },
     })
 
     if (err || data?.error) {
@@ -47,6 +46,20 @@ export default function AddVideoModal({ onClose, onAdded, categories = [] }) {
     setConfirmedRating(data.rating ?? 7)
     setLoading(false)
   }
+
+  const handleAnalyze = (e) => {
+    e.preventDefault()
+    analyze(url)
+  }
+
+  // ショートカットから URL を受け取って開いたときは、ボタンを押さずに分析まで進める。
+  // StrictMode の開発時は effect が2回走るので、2重に分析しないよう ref で止める。
+  const autoAnalyzed = useRef(false)
+  useEffect(() => {
+    if (!initialUrl || autoAnalyzed.current) return
+    autoAnalyzed.current = true
+    analyze(initialUrl)
+  }, [initialUrl])
 
   const handleConfirm = async () => {
     setLoading(true)
