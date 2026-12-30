@@ -6,7 +6,6 @@ import VideoDetailModal from './components/VideoDetailModal'
 import ScrollRow from './components/ScrollRow'
 import CategoryManagerModal from './components/CategoryManagerModal'
 import { readSharedUrl, isPasteEntry } from './lib/sharedUrl'
-import { closeTab } from './lib/closeTab'
 
 const loadPref = (key, fallback) => {
   try {
@@ -29,7 +28,6 @@ export default function App() {
   const [showAddModal, setShowAddModal] = useState(false)
   const [sharedUrl, setSharedUrl] = useState(() => readSharedUrl(window.location))
   const [pasteRequested, setPasteRequested] = useState(() => isPasteEntry(window.location))
-  const [notice, setNotice] = useState('')
   const [showCategoryManager, setShowCategoryManager] = useState(false)
   const [categoryRows, setCategoryRows] = useState([])
   const [ruleRows, setRuleRows] = useState([])
@@ -206,16 +204,9 @@ export default function App() {
   }
 
   const handleVideoAdded = (video) => {
-    // closeAddModal で入口の情報が消える前に判定する
-    const fromShortcut = Boolean(sharedUrl) || pasteRequested
     loadVideos()
-    closeAddModal()
-    // ウィジェットからの登録は、終わったらブラウザのタブごと閉じて元の画面に戻す
-    if (fromShortcut) {
-      closeTab(() =>
-        setNotice('登録しました。このタブは自動で閉じられませんでした。ブラウザのタブ一覧から閉じてください'),
-      )
-    }
+    // ウィジェットからの登録では、登録画面が完了画面に切り替わるので閉じない
+    if (!sharedUrl && !pasteRequested) closeAddModal()
     // Make sure the newly added video is not hidden by the rating filter
     const rating = video?.rating ?? 0
     setSelectedRatings(prev => prev.has(rating) ? prev : new Set([...prev, rating]))
@@ -377,14 +368,6 @@ export default function App() {
       </header>
 
       <main className="max-w-4xl mx-auto px-4 py-4 pb-24">
-        {notice && (
-          <div className="flex items-start gap-2 bg-green-50 border border-green-200 rounded-xl p-3 mb-3">
-            <p className="text-sm text-green-800 flex-1">{notice}</p>
-            <button onClick={() => setNotice('')} className="text-green-700 text-sm" aria-label="お知らせを閉じる">
-              ✕
-            </button>
-          </div>
-        )}
         {isSearchMode && !searching && (
           <p className="text-sm text-gray-500 mb-3">「{searchQuery}」— {displayedVideos.length}件</p>
         )}

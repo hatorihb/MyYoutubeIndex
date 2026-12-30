@@ -120,23 +120,46 @@ describe('タブを閉じるボタン', () => {
     render(<AddVideoModal onClose={() => {}} onAdded={() => {}} categories={['その他']} {...props} />)
   const closeButton = () => screen.queryByRole('button', { name: 'タブを閉じる' })
 
-  it('ショートカットから開いたときは、押すとタブを閉じる', () => {
-    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+  async function register(props) {
+    holder.client.functions.invoke.mockImplementation(async (_, { body }) =>
+      body.preview
+        ? { data: { title: '登録する動画', channel: 'ch', category: 'その他' }, error: null }
+        : { data: { id: 'new', rating: 7 }, error: null },
+    )
+    open({ initialUrl: 'https://youtu.be/dQw4w9WgXcQ', ...props })
+    await act(() => vi.advanceTimersByTimeAsync(0))
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: '追加する' }))
+      await vi.advanceTimersByTimeAsync(0)
+    })
+  }
+
+  it('ショートカットから開いても、登録画面には出さない', () => {
     open({ fromShortcut: true })
+    expect(closeButton()).toBeNull()
+  })
+
+  it('登録が終わっても自動では閉じず、ボタンを押すと閉じる', async () => {
+    const close = vi.spyOn(window, 'close').mockImplementation(() => {})
+    await register({ fromShortcut: true })
+    expect(screen.getByText('登録しました')).toBeTruthy()
+    await act(() => vi.advanceTimersByTimeAsync(1000))
+    expect(close).not.toHaveBeenCalled()
     fireEvent.click(closeButton())
     expect(close).toHaveBeenCalledTimes(1)
   })
 
-  it('ブラウザが閉じるのを許さなかったら、案内を出す', () => {
+  it('ブラウザが閉じるのを許さなかったら、案内を出す', async () => {
     vi.spyOn(window, 'close').mockImplementation(() => {})
-    open({ fromShortcut: true })
+    await register({ fromShortcut: true })
     fireEvent.click(closeButton())
     act(() => vi.advanceTimersByTime(600))
     expect(screen.getByText('このタブは閉じられませんでした。ブラウザのタブ一覧から閉じてください')).toBeTruthy()
   })
 
-  it('ふだんの「＋」から開いたときは、ボタンを出さない', () => {
-    open()
+  it('ふだんの「＋」から登録したときは、完了画面もボタンも出さない', async () => {
+    await register()
+    expect(screen.queryByText('登録しました')).toBeNull()
     expect(closeButton()).toBeNull()
   })
 })
