@@ -17,6 +17,19 @@ export function readSharedUrl(location) {
     raw = String(raw)
   }
 
-  const match = raw.match(/https?:\/\/\S+/)
+  return extractUrl(raw)
+}
+
+// 共有シートやコピーした内容は「タイトル https://youtu.be/...」のように文章ごとのことがあるため、
+// 中の最初の URL を拾う
+export function extractUrl(text) {
+  const match = String(text ?? '').match(/https?:\/\/\S+/)
   return match ? match[0] : null
+}
+
+// ウィジェットのショートカットは「決まった URL を開く」だけにしたいので、#paste で
+// 登録画面を開き、コピーした URL はアプリ側のボタンで読み取る（iPhone では読み取りに
+// ボタン操作が要る）
+export function isPasteEntry(location) {
+  return location.hash === '#paste'
 }

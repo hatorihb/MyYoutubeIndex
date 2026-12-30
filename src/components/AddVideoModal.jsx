@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from 'react'
 import { supabase } from '../lib/supabase'
+import { extractUrl } from '../lib/sharedUrl'
 
 // Edge Function が 2xx 以外を返すと、supabase-js は本文を error.context（Response）に入れ、
 // message は汎用の "Edge Function returned a non-2xx status code" になる。
@@ -50,6 +51,27 @@ export default function AddVideoModal({ onClose, onAdded, categories = [], initi
   const handleAnalyze = (e) => {
     e.preventDefault()
     analyze(url)
+  }
+
+  // iPhone の Safari では、クリップボードの読み取りはボタン操作の中でしか許されず、
+  // 押すと「ペースト」の確認が出る。ウィジェットから開いたときの入口として使う。
+  const canPaste = typeof navigator !== 'undefined' && typeof navigator.clipboard?.readText === 'function'
+  const handlePaste = async () => {
+    setError('')
+    let text
+    try {
+      text = await navigator.clipboard.readText()
+    } catch (err) {
+      setError(`コピーした内容を読み取れませんでした（${err?.message ?? err}）。URL を貼り付けてください`)
+      return
+    }
+    const found = extractUrl(text)
+    if (!found) {
+      setError('コピーした内容に URL が見つかりませんでした。YouTube で「リンクをコピー」してから押してください')
+      return
+    }
+    setUrl(found)
+    analyze(found)
   }
 
   // ショートカットから URL を受け取って開いたときは、ボタンを押さずに分析まで進める。
@@ -234,6 +256,17 @@ export default function AddVideoModal({ onClose, onAdded, categories = [], initi
           >
             {loading ? 'AI分析中...' : 'AI分析する'}
           </button>
+
+          {canPaste && (
+            <button
+              type="button"
+              onClick={handlePaste}
+              disabled={loading}
+              className="w-full py-3 border border-red-300 text-red-600 rounded-xl font-medium hover:bg-red-50 disabled:opacity-50"
+            >
+              コピーした URL で登録
+            </button>
+          )}
         </form>
       </div>
     </div>
