@@ -33,6 +33,7 @@ export default function AddVideoModal({
   const [previewData, setPreviewData] = useState(null)
   const [confirmedCategory, setConfirmedCategory] = useState('')
   const [confirmedRating, setConfirmedRating] = useState(7)
+  const [done, setDone] = useState(false)
 
   const analyze = async (target) => {
     if (!target.trim()) return
@@ -129,6 +130,7 @@ export default function AddVideoModal({
 
     onAdded(data)
     setLoading(false)
+    if (fromShortcut) setDone(true)
   }
 
   const handleFileChange = (e) => {
@@ -138,6 +140,28 @@ export default function AddVideoModal({
 
   const removeFile = (index) => {
     setPendingFiles(prev => prev.filter((_, i) => i !== index))
+  }
+
+  if (done) {
+    return (
+      <div className="fixed inset-0 bg-black/50 z-50 flex items-end sm:items-center justify-center p-4">
+        <div className="bg-white rounded-2xl w-full max-w-md p-6 shadow-xl text-center">
+          <p className="text-4xl mb-2" aria-hidden="true">✅</p>
+          <h2 className="text-lg font-bold mb-1">登録しました</h2>
+          <p className="text-sm text-gray-500 mb-5">{previewData?.title}</p>
+          {error && <p className="text-red-500 text-sm mb-3">{error}</p>}
+          <button onClick={handleCloseTab} className="w-full py-3 bg-red-500 text-white rounded-xl font-medium mb-2">
+            タブを閉じる
+          </button>
+          <button
+            onClick={onClose}
+            className="w-full py-3 border border-gray-200 rounded-xl text-sm font-medium text-gray-600 hover:bg-gray-50"
+          >
+            一覧を見る
+          </button>
+        </div>
+      </div>
+    )
   }
 
   if (previewData) {
@@ -276,16 +300,6 @@ export default function AddVideoModal({
               className="w-full py-3 border border-red-300 text-red-600 rounded-xl font-medium hover:bg-red-50 disabled:opacity-50"
             >
               コピーした URL で登録
-            </button>
-          )}
-
-          {fromShortcut && (
-            <button
-              type="button"
-              onClick={handleCloseTab}
-              className="w-full py-3 border border-gray-200 text-gray-600 rounded-xl font-medium hover:bg-gray-50"
-            >
-              タブを閉じる
             </button>
           )}
         </form>

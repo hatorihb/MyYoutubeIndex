@@ -181,25 +181,9 @@ describe('ウィジェットから #paste で開く', () => {
     await login()
     expect(await screen.findByRole('button', { name: 'AI分析する' })).toBeTruthy()
   })
-  it('タブを閉じるボタンが出る', async () => {
-    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
-    render(<App />)
-    expect(await screen.findByRole('button', { name: 'タブを閉じる' })).toBeTruthy()
-  })
 })
 
-describe('ふだんの「＋」ボタンから開く', () => {
-  it('タブを閉じるボタンは出さない', async () => {
-    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
-    render(<App />)
-    await screen.findByText('動画1')
-    fireEvent.click(screen.getByRole('button', { name: '動画を追加' }))
-    expect(await screen.findByRole('button', { name: 'AI分析する' })).toBeTruthy()
-    expect(screen.queryByRole('button', { name: 'タブを閉じる' })).toBeNull()
-  })
-})
-
-describe('ウィジェットから登録したら、タブを自動で閉じる', () => {
+describe('ウィジェットから登録したあとの完了画面', () => {
   const shared = 'https://youtu.be/dQw4w9WgXcQ'
   const preview = { title: '登録する動画', channel: 'チャンネル', category: 'その他', thumbnail_url: null }
 
@@ -240,26 +224,25 @@ describe('ウィジェットから登録したら、タブを自動で閉じる'
     return close
   }
 
-  it('#add= で開いて登録すると、登録後にタブを閉じる', async () => {
+  it('#add= で開いて登録すると、完了画面が出て自動では閉じない', async () => {
     const close = await registerFrom(`#add=${shared}`)
-    await waitFor(() => expect(close).toHaveBeenCalledTimes(1))
-  })
-
-  it('閉じられなかったら、登録できたことと閉じ方を案内する', async () => {
-    await registerFrom(`#add=${shared}`)
-    expect(
-      await screen.findByText(
-        '登録しました。このタブは自動で閉じられませんでした。ブラウザのタブ一覧から閉じてください',
-        {},
-        { timeout: 2000 },
-      ),
-    ).toBeTruthy()
-  })
-
-  it('ふだんの「＋」から登録したときは、タブを閉じない', async () => {
-    const close = await registerFrom('')
+    expect(await screen.findByText('登録しました')).toBeTruthy()
     await new Promise((r) => setTimeout(r, 700))
     expect(close).not.toHaveBeenCalled()
-    expect(screen.queryByText(/このタブは自動で閉じられませんでした/)).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'タブを閉じる' }))
+    expect(close).toHaveBeenCalledTimes(1)
+  })
+
+  it('完了画面の「一覧を見る」で一覧に戻る', async () => {
+    await registerFrom(`#add=${shared}`)
+    fireEvent.click(await screen.findByRole('button', { name: '一覧を見る' }))
+    expect(screen.queryByText('登録しました')).toBeNull()
+    expect(await screen.findByText('動画1')).toBeTruthy()
+  })
+
+  it('ふだんの「＋」から登録したときは、完了画面を出さず一覧に戻る', async () => {
+    await registerFrom('')
+    await waitFor(() => expect(screen.queryByRole('button', { name: '追加する' })).toBeNull())
+    expect(screen.queryByText('登録しました')).toBeNull()
   })
 })
