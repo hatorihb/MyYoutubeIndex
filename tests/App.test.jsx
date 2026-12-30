@@ -158,3 +158,27 @@ describe('iPhone のショートカットから URL を受け取って登録す�
     expect(holder.client.functions.invoke).not.toHaveBeenCalled()
   })
 })
+
+describe('ウィジェットから #paste で開く', () => {
+  beforeEach(() => {
+    window.history.replaceState(null, '', '/MyYoutubeIndex/#paste')
+  })
+  afterEach(() => {
+    window.history.replaceState(null, '', '/MyYoutubeIndex/')
+  })
+
+  it('ログイン済みなら、登録画面をすぐ開く（分析はボタンを押すまで始めない）', async () => {
+    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
+    render(<App />)
+    expect(await screen.findByRole('button', { name: 'AI分析する' })).toBeTruthy()
+    expect(holder.client.functions.invoke).not.toHaveBeenCalled()
+    expect(window.location.hash).toBe('')
+  })
+
+  it('未ログインなら、ログインしてから登録画面を開く', async () => {
+    holder.client = createFakeSupabase({ videos, categories })
+    render(<App />)
+    await login()
+    expect(await screen.findByRole('button', { name: 'AI分析する' })).toBeTruthy()
+  })
+})

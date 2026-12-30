@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent } from '@testing-library/react'
 import { createFakeSupabase } from './fakeSupabase.js'
 
@@ -55,5 +55,53 @@ describe('動画追加の失敗理由', () => {
     })
     await analyze()
     expect(await screen.findByText('この動画はすでに登録されています')).toBeTruthy()
+  })
+})
+
+describe('コピーした URL で登録', () => {
+  const preview = { title: 'コピーした動画', channel: 'チャンネル', category: 'その他', thumbnail_url: null }
+
+  beforeEach(() => {
+    holder.client = createFakeSupabase({ loggedIn: true })
+    holder.client.functions.invoke.mockResolvedValue({ data: preview, error: null })
+  })
+  afterEach(() => {
+    delete navigator.clipboard
+  })
+
+  const withClipboard = (readText) =>
+    Object.defineProperty(navigator, 'clipboard', { value: { readText }, configurable: true })
+  const open = () => render(<AddVideoModal onClose={() => {}} onAdded={() => {}} categories={['その他']} />)
+  const pasteButton = () => screen.getByRole('button', { name: 'コピーした URL で登録' })
+
+  it('押すとコピーした内容から URL を取り出し、AI 分析まで進める', async () => {
+    withClipboard(vi.fn().mockResolvedValue('見て！ https://www.youtube.com/live/dQw4w9WgXcQ?si=abc'))
+    open()
+    fireEvent.click(pasteButton())
+    expect(await screen.findByText('コピーした動画')).toBeTruthy()
+    expect(holder.client.functions.invoke).toHaveBeenCalledWith('add-video', {
+      body: { url: 'https://www.youtube.com/live/dQw4w9WgXcQ?si=abc', preview: true },
+    })
+  })
+
+  it('コピーした内容に URL が無ければ、分析せずに案内を出す', async () => {
+    withClipboard(vi.fn().mockResolvedValue('こんにちは'))
+    open()
+    fireEvent.click(pasteButton())
+    expect(await screen.findByText(/コピーした内容に URL が見つかりませんでした/)).toBeTruthy()
+    expect(holder.client.functions.invoke).not.toHaveBeenCalled()
+  })
+
+  it('読み取りを拒否されたら、理由を出して手入力を促す', async () => {
+    withClipboard(vi.fn().mockRejectedValue(new Error('NotAllowedError')))
+    open()
+    fireEvent.click(pasteButton())
+    expect(await screen.findByText(/コピーした内容を読み取れませんでした（NotAllowedError）/)).toBeTruthy()
+    expect(holder.client.functions.invoke).not.toHaveBeenCalled()
+  })
+
+  it('クリップボードを読めないブラウザでは、ボタンを出さない', () => {
+    open()
+    expect(screen.queryByRole('button', { name: 'コピーした URL で登録' })).toBeNull()
   })
 })

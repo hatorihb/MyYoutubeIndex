@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest'
-import { readSharedUrl } from '../src/lib/sharedUrl.js'
+import { readSharedUrl, extractUrl, isPasteEntry } from '../src/lib/sharedUrl.js'
 
 const at = (href) => new URL(href, 'https://hatorihb.github.io')
 const BASE = '/MyYoutubeIndex/'
@@ -41,5 +41,36 @@ describe('ショートカットから渡された URL を読み取る', () => {
     ['add 以外のフラグメント', `${BASE}#access_token=xyz`],
   ])('%s ときは null', (_, href) => {
     expect(readSharedUrl(at(href))).toBeNull()
+  })
+})
+
+describe('コピーした内容から URL を取り出す', () => {
+  it.each([
+    ['URL だけ', 'https://youtu.be/dQw4w9WgXcQ?si=abc', 'https://youtu.be/dQw4w9WgXcQ?si=abc'],
+    [
+      '前後に文章',
+      '見て！ https://www.youtube.com/live/dQw4w9WgXcQ おすすめ',
+      'https://www.youtube.com/live/dQw4w9WgXcQ',
+    ],
+    ['前後の改行', '\nhttps://youtu.be/dQw4w9WgXcQ\n', 'https://youtu.be/dQw4w9WgXcQ'],
+  ])('%s', (_, text, expected) => {
+    expect(extractUrl(text)).toBe(expected)
+  })
+
+  it.each([
+    ['空', ''],
+    ['URL を含まない', 'こんにちは'],
+    ['null', null],
+  ])('%s のときは null', (_, text) => {
+    expect(extractUrl(text)).toBeNull()
+  })
+})
+
+describe('ウィジェットの入口（#paste）を判定する', () => {
+  it('#paste なら true', () => {
+    expect(isPasteEntry(at(`${BASE}#paste`))).toBe(true)
+  })
+  it.each([BASE, `${BASE}#add=https://youtu.be/dQw4w9WgXcQ`, `${BASE}#pasted`])('%s は false', (href) => {
+    expect(isPasteEntry(at(href))).toBe(false)
   })
 })
