@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { render, screen, fireEvent, within } from '@testing-library/react'
 import { createFakeSupabase, video, category } from './fakeSupabase.js'
 
@@ -104,5 +104,57 @@ describe('カテゴリの絞り込み', () => {
     await screen.findByText('動画1')
     expect(dropdown().value).toBe('')
     expect(shownTitles()).toHaveLength(4)
+  })
+})
+
+describe('iPhone のショートカットから URL を受け取って登録する', () => {
+  const shared = 'https://youtu.be/dQw4w9WgXcQ?si=abc'
+
+  beforeEach(() => {
+    window.history.replaceState(null, '', `/MyYoutubeIndex/#add=${shared}`)
+  })
+  afterEach(() => {
+    window.history.replaceState(null, '', '/MyYoutubeIndex/')
+  })
+
+  const stubPreview = () =>
+    holder.client.functions.invoke.mockResolvedValue({
+      data: { title: 'ショートカットの動画', channel: 'チャンネル', category: 'その他', thumbnail_url: null },
+      error: null,
+    })
+
+  it('ログイン済みなら、登録画面を開いて AI 分析まで自動で進める', async () => {
+    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
+    stubPreview()
+    render(<App />)
+    expect(await screen.findByText('ショートカットの動画')).toBeTruthy()
+    expect(holder.client.functions.invoke).toHaveBeenCalledTimes(1)
+    expect(holder.client.functions.invoke).toHaveBeenCalledWith('add-video', { body: { url: shared, preview: true } })
+  })
+
+  it('受け取った URL はアドレスバーから消し、再読み込みで開き直さない', async () => {
+    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
+    stubPreview()
+    render(<App />)
+    await screen.findByText('ショートカットの動画')
+    expect(window.location.hash).toBe('')
+  })
+
+  it('未ログインなら、ログインしてから登録画面を開く', async () => {
+    holder.client = createFakeSupabase({ videos, categories })
+    stubPreview()
+    render(<App />)
+    expect(holder.client.functions.invoke).not.toHaveBeenCalled()
+    await login()
+    expect(await screen.findByText('ショートカットの動画')).toBeTruthy()
+  })
+
+  it('URL を受け取っていなければ、登録画面は開かない', async () => {
+    window.history.replaceState(null, '', '/MyYoutubeIndex/')
+    holder.client = createFakeSupabase({ videos, categories, loggedIn: true })
+    render(<App />)
+    await screen.findByText('動画1')
+    expect(screen.queryByText('AI分析する')).toBeNull()
+    expect(holder.client.functions.invoke).not.toHaveBeenCalled()
   })
 })
