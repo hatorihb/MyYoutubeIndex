@@ -284,14 +284,6 @@ export default function AddVideoModal({
 
           {error && <p className="text-red-500 text-sm">{error}</p>}
 
-          <button
-            type="submit"
-            disabled={loading || !url.trim()}
-            className="w-full py-3 bg-red-500 text-white rounded-xl font-medium disabled:opacity-50 transition-opacity"
-          >
-            {loading ? 'AI分析中...' : 'AI分析する'}
-          </button>
-
           {canPaste && (
             <button
               type="button"
@@ -302,6 +294,14 @@ export default function AddVideoModal({
               コピーした URL で登録
             </button>
           )}
+
+          <button
+            type="submit"
+            disabled={loading || !url.trim()}
+            className="w-full py-3 bg-red-500 text-white rounded-xl font-medium disabled:opacity-50 transition-opacity"
+          >
+            {loading ? 'AI分析中...' : 'AI分析する'}
+          </button>
         </form>
       </div>
     </div>
