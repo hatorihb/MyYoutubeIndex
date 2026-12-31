@@ -100,6 +100,13 @@ describe('コピーした URL で登録', () => {
     expect(holder.client.functions.invoke).not.toHaveBeenCalled()
   })
 
+  it('「AI分析する」より上に置く', () => {
+    withClipboard(vi.fn())
+    open()
+    const analyze = screen.getByRole('button', { name: 'AI分析する' })
+    expect(pasteButton().compareDocumentPosition(analyze) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy()
+  })
+
   it('クリップボードを読めないブラウザでは、ボタンを出さない', () => {
     open()
     expect(screen.queryByRole('button', { name: 'コピーした URL で登録' })).toBeNull()
