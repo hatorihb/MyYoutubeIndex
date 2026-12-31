@@ -289,7 +289,7 @@ export default function AddVideoModal({
               type="button"
               onClick={handlePaste}
               disabled={loading}
-              className="w-full py-3 border border-red-300 text-red-600 rounded-xl font-medium hover:bg-red-50 disabled:opacity-50"
+              className="w-full py-3 bg-red-500 text-white rounded-xl font-medium disabled:opacity-50 transition-opacity"
             >
               コピーした URL で登録
             </button>
@@ -298,7 +298,7 @@ export default function AddVideoModal({
           <button
             type="submit"
             disabled={loading || !url.trim()}
-            className="w-full py-3 bg-red-500 text-white rounded-xl font-medium disabled:opacity-50 transition-opacity"
+            className="w-full py-3 border border-red-300 text-red-600 rounded-xl font-medium hover:bg-red-50 disabled:opacity-50"
           >
             {loading ? 'AI分析中...' : 'AI分析する'}
           </button>
